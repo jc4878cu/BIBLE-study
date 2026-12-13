@@ -49,30 +49,37 @@ summary small{color:var(--muted);font-weight:400}
 .vbody{padding:0 14px 14px;font-size:14px}
 .vbody h3{font-size:13px;margin:10px 0 2px;color:var(--accent)}
 .vbody button{margin-top:10px;font-size:13px;padding:5px 12px}
+.hrow{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+.hrow button{flex:none;margin-top:4px}
+.selrow{margin-bottom:12px}
+.selrow select{max-width:100%;font-size:15px}
+.credit{margin-top:28px;font-size:12.5px;color:var(--muted)}
 </style>
 </head>
 <body>
 <header>
-  <h1>聖經經文對照圖</h1>
-  <p>橫軸是創世記到啟示錄的 31,102 節；每條拱形線連結兩節互相對照的經文（資料：《聖經寶庫》TSK，約 54 萬條）。點圖上任一處，看那一節的所有連結。</p>
+  <div class="hrow"><h1 id="t_title"></h1><button id="lang" aria-label="Language">English</button></div>
+  <p id="t_intro"></p>
 </header>
-<div class="bar" role="group" aria-label="顯示方式">
-  <button id="bAll" aria-pressed="true">全部</button>
-  <button id="bRev" aria-pressed="false">啟示錄</button>
-  <select id="sel" aria-label="選擇書卷"><option value="">選書卷…</option></select>
+<div class="bar" role="group">
+  <button id="bAll" aria-pressed="true"></button>
+  <button id="bRev" aria-pressed="false"></button>
+  <select id="sel"></select>
   <span class="spacer"></span>
-  <button id="zo" aria-label="縮小">－</button>
-  <button id="zi" aria-label="放大">＋</button>
+  <button id="zo" aria-label="-">－</button>
+  <button id="zi" aria-label="+">＋</button>
 </div>
-<div id="stage"><div id="msg">解壓資料中…</div><div id="inner"><canvas id="base"></canvas><canvas id="over"></canvas></div></div>
+<div id="stage"><div id="msg"></div><div id="inner"><canvas id="base"></canvas><canvas id="over"></canvas></div></div>
 <div class="legend" id="legend"></div>
-<div id="info"><div class="card"><h2>尚未選擇經文</h2><div class="refs" style="color:var(--muted)">點圖上任一位置，或從下方啟示錄索引按「在圖上標示」。</div></div></div>
+<div id="info"></div>
 
 <section>
-  <h2>啟示錄經文索引</h2>
-  <p>選章節，展開每一節即可看到：這節對照／呼應的經文，以及哪些經文引用或呼應這一節。</p>
+  <h2 id="t_idx"></h2>
+  <p id="t_idxp"></p>
+  <div class="selrow"><select id="isel"></select></div>
   <div id="chs"></div>
   <div id="list"></div>
+  <p id="t_credit" class="credit"></p>
 </section>
 
 <script>
@@ -87,8 +94,38 @@ let n,m,VB,VC,VV,EA,EB,bookStart=[],bookEnd=[],outAdj,inAdj;
 let W=4800,H=900,ARC=800,Z=0.35,mode="all",selBook=0,selVerse=-1,dpr=1;
 
 const $=id=>document.getElementById(id);
-const label=i=>SH[VB[i]-1]+" "+VC[i]+":"+VV[i];
-const full=i=>CN[VB[i]-1]+" "+VC[i]+":"+VV[i];
+const ENN=["Genesis","Exodus","Leviticus","Numbers","Deuteronomy","Joshua","Judges","Ruth","1 Samuel","2 Samuel","1 Kings","2 Kings","1 Chronicles","2 Chronicles","Ezra","Nehemiah","Esther","Job","Psalms","Proverbs","Ecclesiastes","Song of Solomon","Isaiah","Jeremiah","Lamentations","Ezekiel","Daniel","Hosea","Joel","Amos","Obadiah","Jonah","Micah","Nahum","Habakkuk","Zephaniah","Haggai","Zechariah","Malachi","Matthew","Mark","Luke","John","Acts","Romans","1 Corinthians","2 Corinthians","Galatians","Ephesians","Philippians","Colossians","1 Thessalonians","2 Thessalonians","1 Timothy","2 Timothy","Titus","Philemon","Hebrews","James","1 Peter","2 Peter","1 John","2 John","3 John","Jude","Revelation"];
+const ENS=["Gen","Exod","Lev","Num","Deut","Josh","Judg","Ruth","1 Sam","2 Sam","1 Kgs","2 Kgs","1 Chr","2 Chr","Ezra","Neh","Esth","Job","Ps","Prov","Eccl","Song","Isa","Jer","Lam","Ezek","Dan","Hos","Joel","Amos","Obad","Jonah","Mic","Nah","Hab","Zeph","Hag","Zech","Mal","Matt","Mark","Luke","John","Acts","Rom","1 Cor","2 Cor","Gal","Eph","Phil","Col","1 Thess","2 Thess","1 Tim","2 Tim","Titus","Phlm","Heb","Jas","1 Pet","2 Pet","1 John","2 John","3 John","Jude","Rev"];
+let LANG="zh";
+const nm=(b,short)=>LANG==="en"?(short?ENS[b-1]:ENN[b-1]):(short?SH[b-1]:CN[b-1]);
+const full=i=>nm(VB[i])+" "+VC[i]+":"+VV[i];
+const I={
+ zh:{title:"聖經經文對照圖",
+  intro:"橫軸是創世記到啟示錄的 31,102 節；每條拱形線連結兩節互相對照的經文（資料：《聖經寶庫》TSK，約 54 萬條）。點圖上任一處，看那一節的所有連結。",
+  all:"全部",pick:"選書卷…",loading:"解壓資料中…",drawing:"繪製中… ",
+  near:"鄰近經文",mid:"中距離",far:"跨越舊約與新約",
+  groups:"下方色條依類別：律法書、歷史書、詩歌智慧書、大先知書、小先知書、福音書、使徒行傳、保羅書信、普通書信、啟示錄。",
+  none:"尚未選擇經文",noneHint:"點圖上任一位置，看那一節的所有連結；或選書卷、章節查看。",
+  gold:"金色",blue:"藍色",
+  bookOut:(b,n)=>`${b}對照出去的連結，共 ${n} 條`,bookIn:(b,n)=>`其他經文對照到${b}，共 ${n} 條`,
+  vOut:n=>`這節對照（${n}）`,vIn:n=>`對照到這節（${n}）`,
+  idx:"經文索引",idxp:"選書卷與章，展開每一節即可看到：這節對照／呼應的經文，以及哪些經文對照到這一節。",
+  outH:"這節對照／呼應的經文",inH:"引用或呼應這節的經文",cnt:(o,i)=>`對照 ${o}　被對照 ${i}`,mark:"在圖上標示",
+  credit:"資料出處：CrossReferences.org（整理自 Treasury of Scripture Knowledge，CC BY 4.0）。",sep:"；",verse:""},
+ en:{title:"Bible Cross-Reference Map",
+  intro:"The horizontal axis runs from Genesis to Revelation (31,102 verses). Each arc links two verses that cross-reference each other (about 540,000 links, from the Treasury of Scripture Knowledge). Tap anywhere on the diagram to see every link for that verse.",
+  all:"All",pick:"Choose a book…",loading:"Unpacking data…",drawing:"Drawing… ",
+  near:"Nearby verses",mid:"Medium distance",far:"Across Old and New Testament",
+  groups:"Colour bar by category: Law, History, Wisdom & Poetry, Major Prophets, Minor Prophets, Gospels, Acts, Pauline Epistles, General Epistles, Revelation.",
+  none:"No verse selected",noneHint:"Tap anywhere on the diagram to see that verse's links, or pick a book and chapter below.",
+  gold:"Gold",blue:"Blue",
+  bookOut:(b,n)=>`links going out from ${b}: ${n}`,bookIn:(b,n)=>`links from other verses into ${b}: ${n}`,
+  vOut:n=>`This verse points to (${n})`,vIn:n=>`Pointing to this verse (${n})`,
+  idx:"Verse index",idxp:"Pick a book and chapter, then open any verse to see the passages it points to and the passages that point to it.",
+  outH:"Passages this verse points to",inH:"Passages that point to this verse",cnt:(o,i)=>`${o} out · ${i} in`,mark:"Show on diagram",
+  credit:"Data: CrossReferences.org (from the Treasury of Scripture Knowledge, CC BY 4.0).",sep:" · ",verse:""}
+};
+const T=()=>I[LANG];
 
 function fmt(ids,short){
   ids=[...new Set(ids)].sort((a,b)=>a-b);
@@ -108,9 +145,9 @@ function fmt(ids,short){
       runs.push([s,p]);
       segs.push(c+":"+runs.map(([a,z])=>a===z?VV[a]:VV[a]+"-"+VV[z]).join(","));
     }
-    parts.push((short?SH[b-1]:CN[b-1])+" "+segs.join("; "));
+    parts.push(nm(b,short)+" "+segs.join("; "));
   }
-  return parts.join("；");
+  return parts.join(T().sep);
 }
 
 async function load(){
@@ -178,7 +215,7 @@ async function drawBase(){
       const k=py*w+px; cnt[k]+=1; R[k]+=c[0]; G[k]+=c[1]; Bc[k]+=c[2];
     }
     if((e&16383)===0 && performance.now()-t0>40){
-      $("msg").textContent="繪製中… "+Math.round(e/m*100)+"%";
+      $("msg").textContent=T().drawing+Math.round(e/m*100)+"%";
       await new Promise(r=>requestAnimationFrame(r));
       if(tok!==renderToken) return;
       t0=performance.now();
@@ -196,20 +233,27 @@ async function drawBase(){
   }
   const off=document.createElement("canvas"); off.width=w; off.height=h;
   off.getContext("2d").putImageData(img,0,0);
+  densCanvas=off; paintBase();
+  $("msg").style.display="none";
+}
+let densCanvas=null;
+function paintBase(){
+  if(!densCanvas) return;
+  const ctx=$("base").getContext("2d");
+  ctx.setTransform(1,0,0,1,0,0);
+  ctx.clearRect(0,0,W*dpr,H*dpr);
   ctx.imageSmoothingEnabled=true; ctx.imageSmoothingQuality="high";
-  ctx.drawImage(off,0,0,W*dpr,H*dpr);
-  // book bar
+  ctx.drawImage(densCanvas,0,0,W*dpr,H*dpr);
   const by=ARC+6;
   for(let b=1;b<=66;b++){
     const x1=bookStart[b]/n*W, x2=(bookEnd[b]+1)/n*W;
     ctx.fillStyle=bookColor(b);
     ctx.fillRect(x1*dpr,by*dpr,Math.max(1,x2-x1-1)*dpr,24*dpr);
-    if(x2-x1>=30){
+    if(x2-x1>=(LANG==="en"?40:30)){
       ctx.fillStyle="#cfd8ea";ctx.font=`${20*dpr}px "PingFang TC","Noto Sans TC",sans-serif`;ctx.textAlign="center";
-      ctx.fillText(SH[b-1],(x1+x2)/2*dpr,(by+46)*dpr);
+      ctx.fillText(nm(b,true),(x1+x2)/2*dpr,(by+46)*dpr);
     }
   }
-  $("msg").style.display="none";
 }
 
 function drawOver(){
@@ -254,48 +298,77 @@ function setPressed(){
   $("bRev").setAttribute("aria-pressed",mode==="book"&&selBook===66);
   if(!(mode==="book"&&selBook!==66)) $("sel").value="";
 }
-function showBook(b){ mode="book"; selBook=b; selVerse=-1; $("sel").value=(b&&b!==66)?b:""; setPressed(); drawOver();
-  const outN=outAdj.slice(bookStart[b],bookEnd[b]+1).reduce((s,a)=>s+a.length,0);
-  let inN=0; for(let e=0;e<m;e++){ if(EB[e]>=bookStart[b]&&EB[e]<=bookEnd[b]) inN++; }
-  $("info").innerHTML=`<div class="card"><h2>${CN[b-1]}</h2><div class="refs"><span class="k">金色</span>：${CN[b-1]}對照出去的連結，共 ${outN.toLocaleString()} 條<br><span class="k" style="color:#8fd3ff">藍色</span>：其他經文對照到${CN[b-1]}，共 ${inN.toLocaleString()} 條</div></div>`;
+function renderInfo(){
+  const el=$("info"), s=T();
+  if(mode==="book"){
+    const b=selBook, name=nm(b);
+    let outN=0,inN=0;
+    for(let e=0;e<m;e++){ const a=EA[e],z=EB[e]; const ia=a>=bookStart[b]&&a<=bookEnd[b], iz=z>=bookStart[b]&&z<=bookEnd[b]; if(ia) outN++; else if(iz) inN++; }
+    el.innerHTML=`<div class="card"><h2>${name}</h2><div class="refs"><span class="k">${s.gold}</span>：${s.bookOut(name,outN.toLocaleString())}<br><span class="k" style="color:#4aa8e0">${s.blue}</span>：${s.bookIn(name,inN.toLocaleString())}</div></div>`;
+  } else if(mode==="verse"){
+    const i=selVerse,o=outAdj[i],inn=inAdj[i];
+    el.innerHTML=`<div class="card"><h2>${full(i)}</h2>
+    <div class="refs"><span class="k">${s.vOut(o.length)}</span><br>${o.length?fmt(o):"—"}</div>
+    <div class="refs" style="margin-top:10px"><span class="k" style="color:#4aa8e0">${s.vIn(inn.length)}</span><br>${inn.length?fmt(inn):"—"}</div></div>`;
+  } else {
+    el.innerHTML=`<div class="card"><h2>${s.none}</h2><div class="refs" style="color:var(--muted)">${s.noneHint}</div></div>`;
+  }
 }
+function showBook(b){ mode="book"; selBook=b; selVerse=-1; $("sel").value=(b&&b!==66)?b:""; setPressed(); drawOver(); renderInfo(); }
 function showVerse(i,scroll){
-  mode="verse"; selVerse=i; selBook=0; setPressed(); drawOver();
-  const o=outAdj[i],inn=inAdj[i];
-  $("info").innerHTML=`<div class="card"><h2>${full(i)}</h2>
-  <div class="refs"><span class="k">這節對照（${o.length}）</span><br>${o.length?fmt(o):"—"}</div>
-  <div class="refs" style="margin-top:10px"><span class="k" style="color:#4aa8e0">對照到這節（${inn.length}）</span><br>${inn.length?fmt(inn):"—"}</div></div>`;
+  mode="verse"; selVerse=i; selBook=0; setPressed(); drawOver(); renderInfo();
   if(scroll){ $("stage").scrollIntoView({behavior:"smooth",block:"start"}); }
 }
 
 function buildLegend(){
-  const a=colorFor(0),b=colorFor(.5),c=colorFor(1);
-  const sw=x=>`rgb(${x.join(",")})`;
-  $("legend").innerHTML=`<span><i style="background:${sw(a)}"></i>鄰近經文</span><span><i style="background:${sw(b)}"></i>中距離</span><span><i style="background:${sw(c)}"></i>跨越舊約與新約</span><span style="width:100%">下方色條依類別：律法書、歷史書、詩歌智慧書、大先知書、小先知書、福音書、使徒行傳、保羅書信、普通書信、啟示錄。</span>`;
+  const s=T(), sw=x=>`rgb(${x.join(",")})`;
+  $("legend").innerHTML=`<span><i style="background:${sw(colorFor(0))}"></i>${s.near}</span><span><i style="background:${sw(colorFor(.5))}"></i>${s.mid}</span><span><i style="background:${sw(colorFor(1))}"></i>${s.far}</span><span style="width:100%">${s.groups}</span>`;
 }
 
-function buildRev(){
-  const chs=$("chs");
-  for(let c=1;c<=22;c++){
-    const bt=document.createElement("button");bt.textContent=c;bt.setAttribute("aria-pressed","false");
-    bt.onclick=()=>{[...chs.children].forEach(x=>x.setAttribute("aria-pressed","false"));bt.setAttribute("aria-pressed","true");renderChapter(c);};
+let idxBook=66, idxCh=1;
+function maxChapter(b){return VC[bookEnd[b]];}
+function buildChapters(){
+  const chs=$("chs"); chs.innerHTML="";
+  for(let c=1;c<=maxChapter(idxBook);c++){
+    const bt=document.createElement("button");bt.textContent=c;bt.setAttribute("aria-pressed",c===idxCh);
+    bt.onclick=()=>{idxCh=c;[...chs.children].forEach(x=>x.setAttribute("aria-pressed","false"));bt.setAttribute("aria-pressed","true");renderChapter();};
     chs.appendChild(bt);
   }
-  chs.children[0].click();
 }
-function renderChapter(c){
-  const list=$("list"); list.innerHTML="";
-  for(let i=bookStart[66];i<=bookEnd[66];i++){
-    if(VC[i]!==c) continue;
+function renderChapter(){
+  const list=$("list"); list.innerHTML=""; const s=T();
+  for(let i=bookStart[idxBook];i<=bookEnd[idxBook];i++){
+    if(VC[i]!==idxCh) continue;
     const o=outAdj[i], inn=inAdj[i];
     const d=document.createElement("details");
-    d.innerHTML=`<summary>啟示錄 ${c}:${VV[i]} <small>對照 ${o.length}　被對照 ${inn.length}</small></summary>
-      <div class="vbody"><h3>這節對照／呼應的經文</h3><div class="refs">${o.length?fmt(o):"—"}</div>
-      <h3>引用或呼應這節的經文</h3><div class="refs">${inn.length?fmt(inn):"—"}</div>
-      <button data-i="${i}">在圖上標示</button></div>`;
+    d.innerHTML=`<summary>${full(i)} <small>${s.cnt(o.length,inn.length)}</small></summary>
+      <div class="vbody"><h3>${s.outH}</h3><div class="refs">${o.length?fmt(o):"—"}</div>
+      <h3>${s.inH}</h3><div class="refs">${inn.length?fmt(inn):"—"}</div>
+      <button>${s.mark}</button></div>`;
     d.querySelector("button").onclick=()=>showVerse(i,true);
     list.appendChild(d);
   }
+}
+function fillSelects(){
+  const s=$("sel"), v=s.value, is=$("isel");
+  s.innerHTML=`<option value="">${T().pick}</option>`;
+  is.innerHTML="";
+  for(let b=1;b<=66;b++){
+    const o=document.createElement("option");o.value=b;o.textContent=nm(b);s.appendChild(o);
+    const o2=o.cloneNode(true);is.appendChild(o2);
+  }
+  s.value=v; is.value=idxBook;
+}
+function applyLang(){
+  const s=T();
+  document.documentElement.lang=LANG==="en"?"en":"zh-Hant";
+  document.title=s.title;
+  $("t_title").textContent=s.title; $("t_intro").textContent=s.intro;
+  $("bAll").textContent=s.all; $("bRev").textContent=nm(66);
+  $("lang").textContent=LANG==="en"?"中文":"English";
+  $("t_idx").textContent=s.idx; $("t_idxp").textContent=s.idxp; $("t_credit").textContent=s.credit;
+  if($("msg").style.display!=="none") $("msg").textContent=s.loading;
+  fillSelects(); buildLegend(); renderInfo(); paintBase(); if(n) renderChapter();
 }
 
 function setZoom(z){
@@ -304,14 +377,15 @@ function setZoom(z){
 }
 
 (async function(){
-  const sel=$("sel");
-  CN.forEach((nm,i)=>{const o=document.createElement("option");o.value=i+1;o.textContent=nm;sel.appendChild(o);});
+  applyLang();
   await load();
-  buildLegend(); sizeCanvases(); setZoom(window.innerWidth<700?0.3:0.5);
-  buildRev();
-  $("bAll").onclick=()=>{mode="all";selBook=0;selVerse=-1;setPressed();drawOver();$("info").innerHTML='<div class="card"><h2>尚未選擇經文</h2><div class="refs" style="color:var(--muted)">點圖上任一位置，看那一節的所有連結。</div></div>';};
+  sizeCanvases(); setZoom(window.innerWidth<700?0.3:0.5);
+  buildChapters(); renderChapter();
+  $("bAll").onclick=()=>{mode="all";selBook=0;selVerse=-1;setPressed();drawOver();renderInfo();};
   $("bRev").onclick=()=>showBook(66);
-  sel.onchange=()=>{ if(sel.value) showBook(+sel.value); };
+  $("sel").onchange=()=>{ if($("sel").value) showBook(+$("sel").value); };
+  $("isel").onchange=()=>{ idxBook=+$("isel").value; idxCh=1; buildChapters(); renderChapter(); };
+  $("lang").onclick=()=>{ LANG=LANG==="zh"?"en":"zh"; applyLang(); };
   $("zi").onclick=()=>setZoom(Z*1.25); $("zo").onclick=()=>setZoom(Z/1.25);
   $("inner").addEventListener("click",ev=>{
     const r=$("inner").getBoundingClientRect();
